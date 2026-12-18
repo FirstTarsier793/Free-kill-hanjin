@@ -4,6 +4,11 @@
 
 ## 当前验收基线
 
+- **[PR #135](https://github.com/SSadamune/Free-kill-hanjin/pull/135) 客将头像、调试模式、选将和距离显示（2026-12-18）**。[开发分支专项与联测版全量结果](implementation/generals/verification-evidence.md#pr-135)分别为 668/668 和 2,624/2,624。真人联网、重登和重连待实测。
+  - [个人头像](implementation/guest-factions.md#客将个人头像)与武将牌共用 147 张客将插画。[调试模式](implementation/mode-rules.md#调试模式)保留自由选将，真人可在出牌阶段通过一个菜单使用八项操作。
+  - 普通选将与客将重抽页均可在候选区和主副将槽[悬停查看武将信息](implementation/skill-ui.md#开局选将的查看技能)，长文本支持滚轮。[选将框适配矮窗口](implementation/guest-factions.md#开局选将布局)，九名候选且无重抽按钮时，客将页高度由 641 降至 522 个逻辑像素。
+  - 进攻和防御分别[汇总距离加减项](implementation/skill-ui.md#属性汇总)。只有坐骑时隐藏，有其他修正时计入坐骑并以白字列出。保留定向距离与〖鹤翼〗标识。修复[明暗同名技能](implementation/mode-rules.md#明暗置)漏算，庞德与韩遂两种主副将次序的【四海流钱】回归均通过。
+
 - **[PR #133](https://github.com/SSadamune/Free-kill-hanjin/pull/133) 联测修复（2026-12-13）**。〖轻辎〗与〖识人〗按选人时的势力判断。〖傲才〗支持鏖战中将【桃】当【闪】使用或打出，提前排除没有合法目标的【杀】。〖罪论〗在处理区暂存观看的牌。【四海流钱】补入暗置韩遂时的距离回归，基础 246 的实战差异仍待确认。[原生专项与验收边界](implementation/generals/verification-evidence.md#pr-133)共 107/107 通过，另有 9 个重点场景各验证 5 轮。
 
 - **[PR #134](https://github.com/SSadamune/Free-kill-hanjin/pull/134) 联测反馈（2026-12-13）**。基础 247 至 249、新包 18 至 21 与 #133 合并验收，原生 17 组共 2,587/2,587 通过。其中 16 组沿用 `f10c4f16`，君主组在 `58409b09` 通过 200/200。[〖转蓬〗跨回合用例](implementation/generals/shi-vector/em-han001.md#转蓬)固定覆盖其他角色弃置【玉玺】、〖天授〗改移和出牌阶段开始选人。
@@ -245,7 +250,7 @@
 | [多次结算](implementation/card-resolution.md) | 普通牌结算循环与使用方法保持已有接线 | 有酒、杀及目标／使用事件次数回归；未实装技能不能因此视为完成 |
 | [额外目标](implementation/extra-targets.md)及[初次用牌目标](implementation/card-use-targets.md) | 默认／无距离／显式策略、借刀副目标、群体上下文及公共入口已接入 | 有选择／宣告复核和真实入口回归；新牌、新技能须各自接入，联网与客户端待人工验收 |
 | [“只能当”](implementation/only-as.md)及[鏖战](implementation/battle-royal.md) | 公共来源、权限、时效、转换、木牛及受限傲才入口已接入；鏖战按请求过滤杀／闪并默认选中合法项；汉晋与上游模式隔离 | 有默认回归；突袭、龙胆与双刃均有正式实现；逐项接线及回归范围见实现记录 |
-| 测试用自由选将 | 右键／长按入口、候选外替换、规则外组合及正常客将解析已接入 | 有选将回复与配将回归；完整客户端人工验收待完成 |
+| [调试模式](implementation/mode-rules.md#调试模式) | 默认关闭。保留自由选将，真人通过〖调试〗菜单使用八项操作，选牌和变更可组合搜索及刷新倒计时 | [原生回归](implementation/generals/verification-evidence.md#pr-135)覆盖权限、连续刷新与取消。离屏 Qt 验证组合筛选、刷新、选择恢复和数量提示字体，武将资料、插画和悬停详情使用替身。客户端实局、多人联机和重连待验 |
 
 ## 最近验证记录
 
@@ -746,7 +751,11 @@ DSH 执行 `python scripts/test.py --timeout 480`：1020/1020 通过、0 失败�
 
 ## 图片资源保存
 
-武将和翼从的默认插画按程序 ID 保存。客将附加插画位于 `image/generals/guest/`，当前收录 147 张。[资源路径](assets.md) · [显示规范](guest-illustrations.md#显示行为)
+普通武将和翼从的插画按程序 ID 保存。147 张客将插画统一使用 `image/generals/qiao_guest__<编号>.jpg`，供[个人头像](implementation/guest-factions.md#客将个人头像)、图鉴、选将和对局共用。[资源路径](assets.md#客将默认插画) · [显示规范](guest-illustrations.md#显示行为)
+
+**客将插画与头像（2026-12-18）**。147 张图均与迁移前对应 JPEG 的字节一致。[开发分支安装包及干净解压目录](implementation/generals/verification-evidence.md#pr-135)的 1,798 个文件与源码一致。原版 v0.5.25 加未打开发补丁的 `freekill-core`（`37510743`）已通过全部头像 ID 的原生查询，未新增武将。单独解压 v0.5.25 缺少汉晋客户端依赖的 `packages.freekill-core.ltk.client.util`。
+
+两套核心布局的离屏 Qt 使用原生查询结果和模拟服务器回包，核对刘夫人更新请求、147 个头像与牌面路径一致、缺图占位和切回普通图。`scripts/check_free_assign_ui.py` 通过选将、图鉴、主副将明暗置、房间开关和缺图回退专项，图形特效使用替身。未做双客户端联网或重登验证。
 
 ## 范围边界
 

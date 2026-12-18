@@ -67,6 +67,21 @@ Testqiao_client_query_paths = {
   end,
 }
 
+function Testqiao_client_query_paths:testGuestProfileAvatarIsOnlyAnImage()
+  local normal = LtkUI:getGeneralData("qiao_heg__qun234")
+  lu.assertEquals(normal.extension, "qiao")
+  lu.assertEquals(normal.package, Fk.generals.qiao_heg__qun234.package.name)
+  for _, id in ipairs({ "qiao_guest__qun234", "qiao_guest__han059", "qiao_guest__qun022b" }) do
+    lu.assertEquals(LtkUI:getGeneralData(id).extension, "qiao")
+    lu.assertNil(Fk.generals[id])
+  end
+  local fallback = LtkUI:getGeneralData("diaochan")
+  lu.assertEquals(LtkUI:getGeneralData("qiao_guest__"), fallback)
+  lu.assertEquals(LtkUI:getGeneralData("qiao_guest__/qun234"), fallback)
+  lu.assertEquals(LtkUI:getGeneralData("other_guest__qun234"), fallback)
+  lu.assertEquals(LtkUI:getGeneralData("qiao_heg__qun234"), normal)
+end
+
 function Testqiao_client_query_paths:testOnlyOwnHiddenGeneralFrontsAreAvailableInEitherPosition()
   client_room.run(room(), function(players)
     local client = QiaoClient:new(ClientInstance.client)
@@ -664,6 +679,10 @@ function Testqiao_client_query_paths:testPlayerDetailIncludesOwnHiddenSkillsAndF
       client.replaying, Self = false, me
       client:loseSkill({ other.id, public, true })
       lu.assertEquals(names(other), { public })
+      lu.assertTrue(other:hasShownSkill(public))
+      client:loseSkill({ other.id, public })
+      lu.assertFalse(other:hasShownSkill(public))
+      lu.assertEquals(names(other), {})
       client:loseSkill({ me.id, ownHidden, true })
       client:loseSkill({ me.id, acquired })
       lu.assertEquals(names(me), {})
@@ -1064,15 +1083,24 @@ function Testqiao_client_query_paths:testPortraitStatusRequiresPublicSkillNotifi
       local tianfu = "qiao__skill_shu012_2"
       local dizai = "qiao__skill_weihan088_2"
       local jingce = "qiao__skill_wei032_1"
+      local mashu = "qiao__skill_shu006_1"
+      local far = players[4]
+      local base = me:distanceTo(far)
+      lu.assertTrue(base > 1)
       client:addSkill { outsider.id, yingzi }
       client:addSkill { outsider.id, paoxiao }
       client:addSkill { outsider.id, "qiao__skill_shu012_2_rule" }
       me:setMark(History.USE_OR_RESPOND_COUNT, 4)
+      client:addSkill { me.id, mashu, true }
+      lu.assertTrue(me:isFakeSkill(mashu))
+      lu.assertFalse(me:hasShownSkill(mashu), "原生纯状态技的假技能不算明置")
+      lu.assertEquals(me:distanceTo(far), base, "只有暗置马术时不减距")
       for _, name in ipairs({ yingzi, paoxiao, tianfu, dizai, jingce }) do
         client:addSkill { me.id, name, true }
         lu.assertTrue(me:hasShownSkill(name), "复现原生客户端的暗置假技能通告：" .. name)
       end
       lu.assertNil(state(me, "draw_count"))
+      lu.assertNil(state(me, "attack_distance"))
       lu.assertNil(state(me, "hand_limit"))
       lu.assertNil(state(me, "slash_count"))
       lu.assertNil(state(me, "card_count"))
@@ -1080,12 +1108,22 @@ function Testqiao_client_query_paths:testPortraitStatusRequiresPublicSkillNotifi
       lu.assertNil(state(outsider, "qiao_tianfu_status"))
       lu.assertNil(state(outsider, "attack_range"))
 
-      for _, name in ipairs({ yingzi, paoxiao, tianfu, dizai, jingce }) do
+      for _, name in ipairs({ yingzi, paoxiao, tianfu, dizai, jingce, mashu }) do
         notices = {}
         client:addSkill { me.id, name }
         lu.assertTrue(table.contains(notices, "QiaoSkillStatusChanged"), name)
       end
       lu.assertEquals(state(me, "draw_count").value, "3")
+      lu.assertEquals(state(me, "attack_distance").value, "−1")
+      lu.assertEquals(me:distanceTo(far), base - 1, "同名明暗来源并存，公开马术应减距一次")
+      client:loseSkill { me.id, mashu }
+      lu.assertNil(state(me, "attack_distance"))
+      lu.assertEquals(me:distanceTo(far), base)
+      client:loseSkill { me.id, mashu, true }
+      client:addSkill { me.id, mashu }
+      lu.assertEquals(me:distanceTo(far), base - 1)
+      lu.assertEquals(state(me, "attack_distance").value, "−1")
+      client:loseSkill { me.id, mashu }
       lu.assertEquals(state(me, "hand_limit").value, "4")
       lu.assertStrContains(state(me, "slash_count").description, "咆哮 无视次数")
       lu.assertEquals(state(me, "card_count").value, "4")

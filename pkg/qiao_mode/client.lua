@@ -14,6 +14,7 @@ local CardSelectionDialog = require "packages.qiao.pkg.qiao_mode.card_selection_
 local TargetRoles = require "packages.qiao.pkg.qiao_mode.target_roles"
 local SkillButtons = require "packages.qiao.pkg.qiao_mode.rules.skill_buttons"
 local SkillStatus = require "packages.qiao.pkg.qiao_mode.skill_status"
+local Distance = require "packages.qiao.pkg.qiao_mode.rules.distance_corrections"
 local SP = require "packages.qiao.pkg.qiao_sp.common"
 local History = require "packages.qiao.pkg.qiao_generals.util.zhen_shi_history"
 local PromptSkip = require "packages.qiao.pkg.qiao_mode.rules.prompt_skip"
@@ -205,15 +206,23 @@ function QiaoClient:addSkill(data)
 end
 
 function QiaoClient:loseSkill(data)
+  local player = self:getPlayerById(data[1])
   if not data[3] then
-    local player = self:getPlayerById(data[1])
     if player.qiaoPublicDetailSkills then player.qiaoPublicDetailSkills[data[2]] = nil end
   end
   BaseClient.loseSkill(self, data)
+  -- 原生客户端合并同名的明暗技能，撤回暗将通知时可能一并删掉明将条目。
+  -- 仅在公开来源仍在且条目确实消失时恢复，避免重复注册或泄露暗将技能。
+  if data[3] and player.qiaoPublicDetailSkills and player.qiaoPublicDetailSkills[data[2]]
+    and not table.contains(player.player_skills, Fk.skills[data[2]]) then
+    BaseClient.addSkill(self, { data[1], data[2] })
+  end
 end
 
 -- 这些标记只改变本席显示。配对进度另行通知双方；涉及全桌的状态沿用整桌刷新。
 local seatStatusMarks = {
+  [Distance.LANGJI_TARGETED] = true,
+  [SP.TONGXING_MARK] = true,
   [Han.USED_TRICKS] = true,
   [History.USE_COUNT] = true,
   [History.PHASE_USE_COUNT] = true,
@@ -528,8 +537,8 @@ function QiaoClient:playCard(data)
 end
 
 function QiaoClient:getSettings(key)
-  if key == "enableFreeAssign" and Modes.isLocked(BaseClient.getSettings(self, "gameMode")) then
-    return false
+  if key == "enableFreeAssign" and Modes.isHanjin(BaseClient.getSettings(self, "gameMode")) then
+    return Modes.debugEnabled(self)
   end
   return BaseClient.getSettings(self, key)
 end
@@ -874,6 +883,17 @@ function LtkUI:getCardData(id, filterCard)
       local printed = Fk:getCardById(id, true)
       data.suit, data.color = printed:getSuitString(), printed:getColorString()
     end
+  end
+  return data
+end
+
+-- 个人头像也在大厅加载，不能依赖房间或客将替换开关。SkinBank 按原名取图，
+-- 这里只指定头像所属扩展，不把头像 ID 注册为武将或同名版本。
+local getGeneralData = LtkUI.getGeneralData
+function LtkUI:getGeneralData(name)
+  local data = getGeneralData(self, name)
+  if type(name) == "string" and name:match("^qiao_guest__[%w_]+$") and not Fk.generals[name] then
+    data.extension = "qiao"
   end
   return data
 end
